@@ -3,15 +3,23 @@
  */
 
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
-import { type LanguageServer, createLanguageServer } from "../src/lsp";
-import { type Workspace, createWorkspace } from "../src/workspace";
+import { createLanguageServer, type LanguageServer } from "#lsp";
+import { createWorkspace, type Workspace } from "#workspace";
+
+// Requires the built WASM module; CI downloads it from the release assets.
+const wasmBuilt = existsSync(join(import.meta.dirname, "../wasm/pgls.js"));
+if (!wasmBuilt && process.env.CI) {
+  throw new Error("wasm/pgls.js is missing; the CI job must run `bun run build` before tests");
+}
 
 // =============================================================================
 // Workspace API Tests
 // =============================================================================
 
-describe("Workspace API", () => {
+describe.skipIf(!wasmBuilt)("Workspace API", () => {
   let workspace: Workspace;
 
   beforeAll(async () => {
@@ -284,7 +292,7 @@ alter table deal_type add column key text not null;
 // Language Server API Tests
 // =============================================================================
 
-describe("LanguageServer API", () => {
+describe.skipIf(!wasmBuilt)("LanguageServer API", () => {
   let lsp: LanguageServer;
 
   beforeAll(async () => {
@@ -578,7 +586,7 @@ const TEST_SCHEMA = {
   roles: [],
 };
 
-describe("Schema-based Workspace completions and hover", () => {
+describe.skipIf(!wasmBuilt)("Schema-based Workspace completions and hover", () => {
   let workspace: Workspace;
 
   beforeAll(async () => {

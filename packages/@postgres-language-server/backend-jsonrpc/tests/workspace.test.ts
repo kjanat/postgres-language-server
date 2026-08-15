@@ -1,23 +1,26 @@
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { createWorkspaceWithBinary } from "#index";
 
-import { createWorkspaceWithBinary } from "../src";
+const repoRoot = join(import.meta.dir, "../../../..");
+const command = join(
+  repoRoot,
+  `target/release/postgres-language-server${process.platform === "win32" ? ".exe" : ""}`,
+);
 
-describe("Workspace API", () => {
+// Integration test against the release binary; build it with `cargo build --release`.
+// CI builds it in-job, so absence there is a broken pipeline, not a skip.
+const available = existsSync(command);
+if (!available && process.env.CI) {
+  throw new Error(`${command} is missing; the CI job must build it before running tests`);
+}
+
+describe.skipIf(!available)("Workspace API", () => {
   it("should process remote requests", async () => {
-    const extension = process.platform === "win32" ? ".exe" : "";
-    const command = resolve(
-      fileURLToPath(import.meta.url),
-      "../../../../..",
-      `target/release/postgres-language-server${extension}`,
-    );
-
     const workspace = await createWorkspaceWithBinary(command);
-    workspace.registerProjectFolder({
-      setAsCurrentWorkspace: true,
-    });
+    workspace.registerProjectFolder({ setAsCurrentWorkspace: true });
     await workspace.openFile({
       path: {
         path: "test.sql",

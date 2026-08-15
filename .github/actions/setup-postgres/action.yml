@@ -14,7 +14,7 @@ runs:
     - name: Setup postgres (Windows)
       if: runner.os == 'Windows' || runner.os == 'macOS'
       id: postgres
-      uses: ikalnytskyi/action-setup-postgres@v7
+      uses: ikalnytskyi/action-setup-postgres@v8
       with:
         postgres-version: ${{ inputs.postgres-version }}
         username: postgres
@@ -118,11 +118,11 @@ runs:
     # For Linux, use custom Docker image with plpgsql_check and pglinter
     - name: Set up Docker Buildx
       if: runner.os == 'Linux'
-      uses: docker/setup-buildx-action@v3
+      uses: docker/setup-buildx-action@v4
 
     - name: Build PostgreSQL image with cache
       if: runner.os == 'Linux'
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@v7
       with:
         context: .
         load: true

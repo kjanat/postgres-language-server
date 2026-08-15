@@ -95,6 +95,9 @@ lint-ci-versions:
   cargo clippy --version
   bun oxlint --version
 
+typecheck:
+  node_modules/typescript-7/bin/tsc --noEmit
+
 lint-ci:
   cargo sqlx prepare --check --workspace
   cargo clippy --fix

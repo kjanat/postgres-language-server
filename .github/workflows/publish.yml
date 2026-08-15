@@ -17,7 +17,7 @@ jobs:
     outputs:
       is-prerelease: ${{ steps.validate-release.outputs.is-prerelease }}
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v9
         id: validate-release
         with:
           script: |
@@ -73,13 +73,23 @@ jobs:
     permissions:
       contents: write
       id-token: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && needs.validate_tag.outputs.is-prerelease || github.event.release.prerelease }}
+      WASM_DIR: packages/@postgres-language-server/wasm/wasm
     steps:
-      - uses: actions/checkout@v4
+      # Check out the tag being published, not the branch this run started
+      # from. A workflow_dispatch republish of an older tag would otherwise
+      # package that tag's binaries alongside the current branch's schema,
+      # README and manifest templates.
+      - uses: actions/checkout@v7
         with:
           submodules: true
+          ref: ${{ env.RELEASE_TAG }}
 
       - name: Install Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: lts/*
           registry-url: "https://registry.npmjs.org"
@@ -97,27 +107,24 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.3.11"
 
       - name: Install dependencies
         run: bun install
 
-      - name: Generate Packages (deprecated)
-        id: generate-packages-deprecated
-        run: node packages/@postgrestools/postgrestools/scripts/generate-packages.mjs
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event.release.tag_name }}
-          PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && needs.validate_tag.outputs.is-prerelease || github.event.release.prerelease }}
+      # The packaging scripts assemble packages from files on disk and do no
+      # network I/O of their own, so fetching the release's assets is a step
+      # here rather than a hand-rolled downloader in each script.
+      - name: Download release binaries
+        run: gh release download "${RELEASE_TAG}" --dir . --pattern 'postgrestools_*' --pattern 'postgres-language-server_*'
+
+      - name: Download WASM assets
+        run: |
+          mkdir -p "${WASM_DIR}"
+          gh release download "${RELEASE_TAG}" --dir "${WASM_DIR}" --pattern 'pgls.*'
 
       - name: Generate Packages
         id: generate-packages
-        run: node packages/@postgres-language-server/cli/scripts/generate-packages.mjs
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event.release.tag_name }}
-          PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && needs.validate_tag.outputs.is-prerelease || github.event.release.prerelease }}
+        run: bun packages/scripts/generate-packages.ts
 
       - name: Build WASM TS (from release assets)
         working-directory: packages/@postgres-language-server/wasm
@@ -127,14 +134,14 @@ jobs:
         if: (github.event_name == 'workflow_dispatch' && needs.validate_tag.outputs.is-prerelease == 'true') || (github.event_name == 'release' && github.event.release.prerelease)
         run: |
           for package in packages/@postgrestools/*; do
-            npm publish "$package" --tag nightly --access public --provenance
+            npm publish "${package}" --tag nightly --access public --provenance
           done
 
       - name: Publish npm packages as nightly
         if: (github.event_name == 'workflow_dispatch' && needs.validate_tag.outputs.is-prerelease == 'true') || (github.event_name == 'release' && github.event.release.prerelease)
         run: |
           for package in packages/@postgres-language-server/*; do
-            npm publish "$package" --tag nightly --access public --provenance
+            npm publish "${package}" --tag nightly --access public --provenance
           done
 
       - name: Publish npm packages as latest (deprecated)
@@ -142,14 +149,30 @@ jobs:
         run: |
           for package in packages/@postgrestools/*; do
             version="${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event.release.tag_name }}"
-            npm_package_name=$(jq -r ".name" "$package/package.json")
+            npm_package_name="$(jq -r ".name" "$package/package.json")"
 
-            if npm view "$npm_package_name@$version" version 2>/dev/null; then
-              echo "Package $npm_package_name@$version already exists, skipping..."
+            if npm view "${npm_package_name}@${version}" version 2>/dev/null; then
+              echo "Package ${npm_package_name}@${version} already exists, skipping..."
             else
-              echo "Publishing $npm_package_name@$version..."
-              npm publish "$package" --tag latest --access public --provenance
+              echo "Publishing ${npm_package_name}@${version}..."
+              npm publish "${package}" --tag latest --access public --provenance
             fi
+          done
+
+      # `npm deprecate` applies to the versions matching the range at the time
+      # it runs, so a version published afterwards is not covered. The legacy
+      # scope is republished every release, so this has to run every release
+      # too — the README notice only reaches people who visit the npm page.
+      - name: Deprecate the legacy scope
+        run: |
+          for package in packages/@postgrestools/*; do
+            name="$(jq -r ".name" "$package/package.json")"
+            # Not $RELEASE_TAG: a prerelease publishes as <tag>-rc, and the
+            # generated manifest is what actually went to the registry.
+            version="$(jq -r ".version" "$package/package.json")"
+            replacement="${name/@postgrestools\/postgrestools/@postgres-language-server\/cli}"
+            replacement="${replacement/@postgrestools/@postgres-language-server}"
+            npm deprecate "${name}@${version}" "The @postgrestools scope is no longer maintained. Use ${replacement} instead."
           done
 
       - name: Publish npm packages as latest
@@ -157,12 +180,12 @@ jobs:
         run: |
           for package in packages/@postgres-language-server/*; do
             version="${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event.release.tag_name }}"
-            npm_package_name=$(jq -r ".name" "$package/package.json")
+            npm_package_name="$(jq -r ".name" "$package/package.json")"
 
-            if npm view "$npm_package_name@$version" version 2>/dev/null; then
-              echo "Package $npm_package_name@$version already exists, skipping..."
+            if npm view "${npm_package_name}@${version}" version 2>/dev/null; then
+              echo "Package ${npm_package_name}@${version} already exists, skipping..."
             else
-              echo "Publishing $npm_package_name@$version..."
-              npm publish "$package" --tag latest --access public --provenance
+              echo "Publishing ${npm_package_name}@${version}..."
+              npm publish "${package}" --tag latest --access public --provenance
             fi
           done

@@ -2,6 +2,7 @@
   "name": "@postgrestools/postgrestools",
   "version": "<placeholder>",
   "description": "A collection of language tools and a Language Server Protocol (LSP) implementation for Postgres, focusing on developer experience and reliable SQL tooling.",
+  "bugs": "https://github.com/supabase-community/postgres-language-server/issues",
   "license": "MIT or Apache-2.0",
   "author": "Supabase Community",
   "contributors": [
@@ -20,13 +21,20 @@
     "directory": "packages/@postgrestools/postgrestools"
   },
   "bin": {
-    "postgrestools": "bin/postgrestools"
+    "postgrestools": "bin/postgrestools.cjs"
   },
   "files": [
-    "bin/postgrestools",
+    "bin/postgrestools.cjs",
     "schema.json",
     "README.md"
   ],
+  "imports": {
+    "#pkg": "./package.json",
+    "#server": "./bin/postgrestools.cjs"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
   "publishConfig": {
     "provenance": true
   },

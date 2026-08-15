@@ -20,12 +20,12 @@ jobs:
       version: ${{ steps.set_version.outputs.version }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up git-cliff
-        uses: kenji-miyake/setup-git-cliff@v1
+        uses: kenji-miyake/setup-git-cliff@v2
 
       - name: Set version name
         id: set_version
@@ -35,7 +35,7 @@ jobs:
     name: Build & Test WASM
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -46,8 +46,6 @@ jobs:
         uses: DeterminateSystems/magic-nix-cache-action@main
 
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.3.11"
 
       - name: Install dependencies
         run: bun install
@@ -69,7 +67,7 @@ jobs:
         working-directory: packages/@postgres-language-server/wasm
 
       - name: Upload WASM Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wasm
           path: |
@@ -94,7 +92,7 @@ jobs:
     runs-on: ${{ matrix.config.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -118,7 +116,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y musl-tools
 
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/tree-sitter
@@ -166,7 +164,7 @@ jobs:
       # A common workaround is to upload and download the resulting artifacts.
       - name: 👆 Upload Artifacts (deprecated)
         id: upload-artifacts-deprecated
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: postgrestools_${{ matrix.config.target }}
           path: ./dist/postgrestools_*
@@ -180,7 +178,7 @@ jobs:
       # A common workaround is to upload and download the resulting artifacts.
       - name: 👆 Upload Artifacts
         id: upload-artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: postgres-language-server_${{ matrix.config.target }}
           path: ./dist/postgres-language-server_*
@@ -195,7 +193,7 @@ jobs:
     needs: [extract_version, build_and_test, wasm]
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # we need all commits to create a changelog
           fetch-depth: 0
@@ -216,21 +214,21 @@ jobs:
           exit 1
 
       - name: 👇 Download Artifacts (deprecated)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         id: download-deprecated
         with:
           merge-multiple: true
           pattern: postgrestools_*
 
       - name: 👇 Download Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         id: download
         with:
           merge-multiple: true
           pattern: postgres-language-server_*
 
       - name: 👇 Download WASM Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: wasm
           path: wasm-assets
@@ -241,7 +239,7 @@ jobs:
           cp wasm-assets/pgls.wasm ./pgls.wasm
 
       - name: 📂 Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         id: create-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -19,6 +19,9 @@
     "README.md"
   ],
   "main": "dist/index.js",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
   "publishConfig": {
     "provenance": true
   },

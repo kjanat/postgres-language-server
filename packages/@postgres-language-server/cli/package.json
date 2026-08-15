@@ -2,6 +2,7 @@
   "name": "@postgres-language-server/cli",
   "version": "<placeholder>",
   "description": "A collection of language tools and a Language Server Protocol (LSP) implementation for Postgres, focusing on developer experience and reliable SQL tooling.",
+  "bugs": "https://github.com/supabase-community/postgres-language-server/issues",
   "license": "MIT or Apache-2.0",
   "author": "Supabase Community",
   "contributors": [
@@ -20,13 +21,20 @@
     "directory": "packages/@postgres-language-server/cli"
   },
   "bin": {
-    "postgres-language-server": "bin/postgres-language-server"
+    "postgres-language-server": "bin/postgres-language-server.cjs"
   },
   "files": [
-    "bin/postgres-language-server",
+    "bin/postgres-language-server.cjs",
     "schema.json",
     "README.md"
   ],
+  "imports": {
+    "#pkg": "./package.json",
+    "#server": "./bin/postgres-language-server.cjs"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
   "publishConfig": {
     "provenance": true
   },

@@ -6,7 +6,7 @@
     "Postgres",
     "TypeScript"
   ],
-  "bugs": "ttps://github.com/supabase-community/postgres-language-server/issues",
+  "bugs": "https://github.com/supabase-community/postgres-language-server/issues",
   "license": "MIT",
   "author": "Supabase Community",
   "repository": {
@@ -19,6 +19,10 @@
     "README.md"
   ],
   "main": "dist/index.js",
+  "imports": {
+    "#pkg": "./package.json",
+    "#*": "./src/*.ts"
+  },
   "publishConfig": {
     "provenance": true
   },

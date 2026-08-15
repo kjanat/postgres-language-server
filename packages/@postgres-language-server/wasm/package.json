@@ -26,6 +26,10 @@
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
+  "imports": {
+    "#pkg": "./package.json",
+    "#*": "./src/*.ts"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -38,7 +42,8 @@
     "./lsp": {
       "types": "./dist/lsp.d.ts",
       "import": "./dist/lsp.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "provenance": true

@@ -4,18 +4,16 @@
  * This worker handles LSP JSON-RPC messages and communicates with the main thread.
  */
 
+/** @type {import("/dist/lsp.js").LanguageServer | null} */
 let lsp = null;
-let _initialized = false;
 
-// Import the LSP module
 async function init() {
   try {
     const { createLanguageServer } = await import("/dist/lsp.js");
     lsp = await createLanguageServer();
-    _initialized = true;
     self.postMessage({ type: "ready" });
   } catch (err) {
-    self.postMessage({ type: "error", message: err.message });
+    self.postMessage({ type: "error", message: err instanceof Error ? err.message : String(err) });
   }
 }
 
@@ -31,14 +29,13 @@ self.onmessage = async (event) => {
   if (type === "message" && lsp) {
     try {
       const responses = lsp.handleMessage(message);
-      // Send all responses back
       for (const response of responses) {
         self.postMessage({ type: "response", response, requestId: id });
       }
     } catch (err) {
       self.postMessage({
         type: "error",
-        message: err.message,
+        message: err instanceof Error ? err.message : String(err),
         requestId: id,
       });
     }
